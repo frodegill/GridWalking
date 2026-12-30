@@ -80,7 +80,7 @@ public class Grid {
             GameState gameState = GameState.getInstance();
             Integer oldSelectedGridKey = gameState.getSelectedGridKey();
             gameState.setSelectedGridKey(null);
-            return !gameState.getSelectedGridKey().equals(oldSelectedGridKey);
+            return oldSelectedGridKey != null;
         }
     }
 
@@ -117,8 +117,7 @@ public class Grid {
         try {
             Bonus bonus = gameState.getBonus();
             if (bonus.GetUnusedBonusCount() > 0) {
-                DiscoverGridT(FromKey(selectedGridKey), true);
-                return true;
+                return DiscoverGridT(FromKey(selectedGridKey), true);
             }
         } catch (InvalidPositionException e) {
         }
@@ -139,20 +138,21 @@ public class Grid {
             return false;
         }
 
-        AddToMRU(key);
-
         GridWalkingDBHelper db = GameState.getInstance().getDB();
         SQLiteDatabase dbInTransaction = db.StartTransaction();
-        boolean success = true;
+        boolean success = false;
         try {
-            success &= GameState.getInstance().getDB().PersistGrid(dbInTransaction, key, (byte) 0, consumeBonus);
-            success &= RecursiveCheck(db, dbInTransaction, p, (byte) 0);
+            success = db.PersistGrid(dbInTransaction, key, (byte) 0, consumeBonus)
+                    && RecursiveCheck(db, dbInTransaction, p, (byte) 0);
         } catch (SQLException e) {
             success = false;
             Toast.makeText(GridWalkingApplication.getContext(), "ERR10: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             db.EndTransaction(dbInTransaction, success);
         }
+
+        if (!success) return false;
+        AddToMRU(key);
 
         Integer selectedGridKey = GameState.getInstance().getSelectedGridKey();
         if (selectedGridKey != null) { //Check if selection should be removed
@@ -184,7 +184,7 @@ public class Grid {
         if (VER_GRID_COUNT<=p.getY() || HOR_GRID_COUNT<=p.getX() || LEVEL_COUNT<level)
             throw new InvalidPositionException();
 
-        if (LEVEL_COUNT==level)
+        if (level >= LEVEL_COUNT - 1)
             return true;
 
         Rect<Integer> r = GetBoundingBoxKeys(p, (byte)(level+1));
@@ -308,7 +308,7 @@ public class Grid {
     }
 
     public int ToKey(final int x, final int y) throws InvalidPositionException {
-        if (VER_GRID_COUNT<=y || HOR_GRID_COUNT<=x)
+        if (x < 0 || y < 0 || VER_GRID_COUNT<=y || HOR_GRID_COUNT<=x)
             throw new InvalidPositionException();
 
         return (y<<16) | x;
@@ -316,7 +316,7 @@ public class Grid {
 
     private Point<Integer> FromKey(final int key) throws InvalidPositionException {
         Point<Integer> p = new Point<>(key & 0xFFFF, key>>16);
-        if (VER_GRID_COUNT<=p.getY() || HOR_GRID_COUNT<=p.getX())
+        if (p.getY() < 0 || VER_GRID_COUNT<=p.getY() || HOR_GRID_COUNT<=p.getX())
             throw new InvalidPositionException();
 
         return p;
@@ -332,7 +332,7 @@ public class Grid {
 
     public int YFromKey(final int key) throws InvalidPositionException {
         int y = key>>16;
-        if (VER_GRID_COUNT<=y)
+        if (y < 0 || VER_GRID_COUNT<=y)
             throw new InvalidPositionException();
 
         return y;
@@ -350,7 +350,7 @@ public class Grid {
     private void AddToMRU(final int key) {
         mru_list.add(0, key);
         if (MAX_MRU_COUNT<mru_list.size()) {
-            mru_list.remove(MAX_MRU_COUNT-1);
+            mru_list.remove(MAX_MRU_COUNT);
         }
     }
 

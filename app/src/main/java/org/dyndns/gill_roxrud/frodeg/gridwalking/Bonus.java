@@ -9,7 +9,7 @@ public class Bonus {
     public static final float BONUS_SIZE_RADIUS = 100.0f; //meters
 
     static final double HALF_HOR_BONUS_DEGREE = (Grid.HOR_DEGREES/HOR_BONUS_COUNT)/2; //Used for rounding
-    static final double HALF_VER_BONUS_DEGREE = (Grid.VER_DEGREES/VER_BONUS_COUNT)/2; //Used for rounding
+    static final double HALF_VER_BONUS_DEGREE = (Grid.VER_GRID_DEGREES/VER_BONUS_COUNT)/2; //Used for rounding
 
 
     Bonus() {
@@ -75,7 +75,7 @@ public class Bonus {
         if (Grid.GRID_MAX_SOUTH>y_pos) {
             return ToVerticalBonusGridBounded(Grid.GRID_MAX_SOUTH);
         } else if (Grid.GRID_MAX_NORTH<=y_pos) {
-            return ToVerticalBonusGridBounded(Grid.GRID_MAX_NORTH);
+            return VER_BONUS_COUNT - 1;
         }
 
         int value = Double.valueOf(VER_BONUS_COUNT * ((y_pos-Grid.GRID_MAX_SOUTH)/(Grid.VER_GRID_DEGREES))).intValue();
@@ -102,7 +102,7 @@ public class Bonus {
     }
 
     public int ToBonusKey(final int x, final int y) throws InvalidPositionException {
-        if (VER_BONUS_COUNT<=y || HOR_BONUS_COUNT<=x)
+        if (x < 0 || y < 0 || VER_BONUS_COUNT<=y || HOR_BONUS_COUNT<=x)
             throw new InvalidPositionException();
 
         return (y<<16) | x;
